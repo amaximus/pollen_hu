@@ -190,7 +190,8 @@ class PollenSummarySensor(PollenEntity):
                 if pollen in data.levels
             ]
         }
-        if (highest := self.native_value) is not None:
+        # At level 0 no pollen is present, so none of them is dominant
+        if highest := self.native_value:
             dominant = [
                 item["name"]
                 for item in attributes["pollens"]

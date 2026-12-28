@@ -95,6 +95,15 @@ async def test_all_dominant(hass, aioclient_mock):
     assert attributes["dominant_pollens_nr"] == 2
 
 
+async def test_no_dominant_when_none_present(hass, aioclient_mock):
+    """No pollen is named as dominant when none of them is present."""
+    aioclient_mock.get(API_URL, json=answer({"parlagfu": "1", "alternaria": "1"}))
+    await setup_entry(hass)
+    summary = hass.states.get("sensor.pollen_hu")
+    assert summary.state == "0"
+    assert "dominant_pollen" not in summary.attributes
+
+
 async def test_no_selection_follows_all(hass, aioclient_mock):
     """An empty selection creates a sensor for every pollen."""
     aioclient_mock.get(API_URL, json=LEVELS)
