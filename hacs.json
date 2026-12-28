@@ -1,6 +1,7 @@
 {
   "name": "Pollen Information Hungary",
   "country": ["HU"],
+  "homeassistant": "2024.11.0",
   "domains": ["pollen_hu"],
   "render_readme": "true",
   "iot_class": ["Assumed State", "Cloud Polling"] 

@@ -4,7 +4,7 @@
 
 # Home Assistant custom component for pollen information in Hungary
 
-This custom component gathers pollen information in Hungary from antsz.hu.
+This custom component gathers pollen information in Hungary from [NNGYK](https://ugyvitel.nngyk.gov.hu/kornyezetegeszsegugy/).
 
 The state of the sensor will be the level of most dominant pollen. The name of the pollen with highest concentration level
 will also be added into dedicated attributes.
@@ -15,32 +15,28 @@ The sensor will also report in an attribute the values of all other pollens.
 The easiest way to install it is through [HACS (Home Assistant Community Store)](https://github.com/hacs/integration),
 search for <i>Pollen information Hungary</i> in the Integrations.<br />
 
-Sensor of this platform should be configured as per below information.
+#### Configuration
+Go to Settings > Devices & services > Add integration, and search for <i>Pollen Information Hungary</i>.
 
-#### Configuration:
-Define sensor with the following configuration parameters:<br />
+| Setting | Default | Description |
+| :---- | :------- | :----------- |
+| Town | `Budapest` | monitoring station to report pollens for |
+| Pollens | all | pollens to follow. Leave empty to follow all of them. |
+| List all dominant pollens | off | name all pollens sharing the highest level, instead of only the first one |
+| Verify SSL certificate | on | control SSL verification. This is useful when CA store update with new root/intermediate certificates is problematic. WARNING: turning this off is a security breach. |
 
----
-| Name | Optional | `Default` | Description |
-| :---- | :---- | :------- | :----------- |
-| name | **Y** | `pollen_hu` | name of the sensor |
-| all_dominant | **Y** | `False` | gather all dominant pollens. By the default it will show the first dominant pollen even if there are others too. |
-| pollens | **Y** | `` | list of pollen names to filter on. |
-| ssl | **Y** | `true` | control SSL verification. This is useful when CA store update with new root/intermediate certificates is problematic. WARNING: setting this to `false` is a security breach. |
-| town | **Y** | `budapest` | town to report pollens for. As per drop-down list from [https://ugyvitel.nngyk.gov.hu/kornyezetegeszsegugy/](https://ugyvitel.nngyk.gov.hu/kornyezetegeszsegugy/)
----
+The settings can be changed later with the Reconfigure option of the integration. Several towns can be added.
 
-Pollen sensor's pollens attribute gets unidecoded. The sensor's pollens values will become -1 when no data (`nincs-adat`) is reported, usually between November and February.
+Each town gets a summary sensor with the level of the dominant pollen, and one sensor for each pollen followed.
+The state of the sensors is `unknown` when no data is published for the day, usually during winter, and `unavailable`
+when the source cannot be reached. In the `pollens` attribute of the summary sensor, pollens without data
+(`nincs-adat`) have the value -1.
 
+#### Migrating from YAML
+Sensors defined in `configuration.yaml` are imported automatically, keeping their names. Once imported, remove them from
+`configuration.yaml`.
 
-#### Example
-```
-platform: pollen_hu
-name: 'Pollen adatok'
-pollens:
-  - Parlagfű
-  - Alternaria
-```
+Note that the state used to be `0` when there was no data. Automations and cards relying on this need to be adjusted.
 
 #### Lovelace UI
 There is a Lovelace custom card related to this component at [https://github.com/amaximus/pollen-hu-card](https://github.com/amaximus/pollen-hu-card).
@@ -50,12 +46,9 @@ If you want to show only the dominant pollen you may skip using the pollen-hu-ca
 ```
 type: conditional
 conditions:
-  - entity: sensor.pollen
-    state_not: '0'
-  - entity: sensor.pollen
-    state_not: '1'
-  - entity: sensor.pollen
-    state_not: '2'
+  - condition: numeric_state
+    entity: sensor.pollen
+    above: 2
 card:
   type: custom:button-card
   icon: mdi:blur

@@ -1,0 +1,152 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Pollen Information Hungary",
+        "description": "Choose the monitoring station closest to you.",
+        "data": {
+          "town": "Town",
+          "pollens": "Pollens",
+          "all_dominant": "List all dominant pollens",
+          "ssl": "Verify SSL certificate"
+        },
+        "data_description": {
+          "pollens": "Leave empty to follow all pollens. A sensor is created for each of them.",
+          "all_dominant": "When several pollens share the highest level, name all of them instead of only the first.",
+          "ssl": "Turn off only if the certificate of the source cannot be verified. The connection is not secure without it."
+        }
+      },
+      "reconfigure": {
+        "title": "Change settings",
+        "description": "Choose the station and the pollens to follow.",
+        "data": {
+          "town": "Town",
+          "pollens": "Pollens",
+          "all_dominant": "List all dominant pollens",
+          "ssl": "Verify SSL certificate"
+        },
+        "data_description": {
+          "pollens": "Leave empty to follow all pollens. A sensor is created for each of them.",
+          "all_dominant": "When several pollens share the highest level, name all of them instead of only the first.",
+          "ssl": "Turn off only if the certificate of the source cannot be verified. The connection is not secure without it."
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "Failed to connect to the pollen service"
+    },
+    "abort": {
+      "already_configured": "This town is already configured",
+      "reconfigure_successful": "The settings were saved",
+      "unknown_town": "There is no station in this town"
+    }
+  },
+  "entity": {
+    "sensor": {
+      "alternaria": {
+        "name": "Alternaria"
+      },
+      "balvanyfa": {
+        "name": "Tree of heaven"
+      },
+      "ciprusfelek_tiszafafelek": {
+        "name": "Cypress and yew"
+      },
+      "csalanfelek": {
+        "name": "Nettle family"
+      },
+      "eger": {
+        "name": "Alder"
+      },
+      "epicoccum": {
+        "name": "Epicoccum"
+      },
+      "fenyofelek": {
+        "name": "Pine family"
+      },
+      "fuz": {
+        "name": "Willow"
+      },
+      "hars": {
+        "name": "Linden"
+      },
+      "juhar": {
+        "name": "Maple"
+      },
+      "koris": {
+        "name": "Ash"
+      },
+      "libatopfelek": {
+        "name": "Goosefoot family"
+      },
+      "lorom": {
+        "name": "Dock"
+      },
+      "mogyoro": {
+        "name": "Hazel"
+      },
+      "nyar": {
+        "name": "Poplar"
+      },
+      "nyir": {
+        "name": "Birch"
+      },
+      "parlagfu": {
+        "name": "Ragweed"
+      },
+      "pazsitfufelek": {
+        "name": "Grasses"
+      },
+      "platan": {
+        "name": "Plane tree"
+      },
+      "szil": {
+        "name": "Elm"
+      },
+      "tolgy": {
+        "name": "Oak"
+      },
+      "urom": {
+        "name": "Mugwort"
+      },
+      "utifu": {
+        "name": "Plantain"
+      }
+    }
+  },
+  "issues": {
+    "yaml_import_unknown_town": {
+      "title": "Pollen sensor {name} could not be imported",
+      "description": "The pollen sensor `{name}` in configuration.yaml is set to the town `{town}`, which has no monitoring station. Remove it from configuration.yaml, restart Home Assistant, and add the integration from the UI."
+    }
+  },
+  "selector": {
+    "pollens": {
+      "options": {
+        "alternaria": "Alternaria",
+        "balvanyfa": "Tree of heaven",
+        "ciprusfelek_tiszafafelek": "Cypress and yew",
+        "csalanfelek": "Nettle family",
+        "eger": "Alder",
+        "epicoccum": "Epicoccum",
+        "fenyofelek": "Pine family",
+        "fuz": "Willow",
+        "hars": "Linden",
+        "juhar": "Maple",
+        "koris": "Ash",
+        "libatopfelek": "Goosefoot family",
+        "lorom": "Dock",
+        "mogyoro": "Hazel",
+        "nyar": "Poplar",
+        "nyir": "Birch",
+        "parlagfu": "Ragweed",
+        "pazsitfufelek": "Grasses",
+        "platan": "Plane tree",
+        "szil": "Elm",
+        "tolgy": "Oak",
+        "urom": "Mugwort",
+        "utifu": "Plantain"
+      }
+    }
+  }
+}
