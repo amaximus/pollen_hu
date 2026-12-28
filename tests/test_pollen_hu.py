@@ -84,6 +84,7 @@ async def test_sensors(hass, aioclient_mock):
     assert summary.attributes["dominant_pollens_nr"] == 1
     assert summary.attributes["successful_poll"] == "true"
     assert summary.attributes["date"] == "2026-08-27"
+    assert summary.attributes["town"] == "Budapest"
 
 
 async def test_all_dominant(hass, aioclient_mock):

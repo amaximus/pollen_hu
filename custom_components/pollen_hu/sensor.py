@@ -30,6 +30,7 @@ from .const import (
     DOMAIN,
     LEGACY_NAMES,
     POLLENS,
+    TOWNS,
 )
 from .coordinator import PollenConfigEntry, PollenCoordinator
 
@@ -202,6 +203,7 @@ class PollenSummarySensor(PollenEntity):
             attributes["dominant_pollen_value"] = highest
             attributes["dominant_pollen"] = "|".join(dominant)
             attributes["dominant_pollens_nr"] = len(dominant)
+        attributes["town"] = TOWNS[self.coordinator.config_entry.data[CONF_TOWN]]
         attributes["date"] = data.day.isoformat() if data.day else None
         attributes["provider"] = ATTRIBUTION
         attributes["last_poll"] = data.last_poll.strftime("%Y/%m/%d %H:%M")
