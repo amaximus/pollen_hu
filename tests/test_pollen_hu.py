@@ -25,16 +25,22 @@ DATA = {
 }
 
 
-def answer(levels, total=None):
+@pytest.fixture(autouse=True)
+def today(freezer):
+    """Run the tests on the day after the measurement."""
+    freezer.move_to("2026-08-28 10:00:00+00:00")
+
+
+def answer(levels, total=None, day="2026-08-27"):
     """Build an answer of the API."""
     rows = [
-        {"ertekek": {"noveny": POLLENS[key], "kategoria": level}}
+        {"datum": day, "ertekek": {"noveny": POLLENS[key], "kategoria": level}}
         for key, level in levels.items()
     ]
     return {"rows": rows, "total": len(rows) if total is None else total}
 
 
-LEVELS = answer({"parlagfu": "4", "alternaria": "4", "csalanfelek": "2"})
+LEVELS = answer({"parlagfu": "5", "alternaria": "5", "csalanfelek": "3"})
 
 
 async def setup_entry(hass, **changes):
@@ -54,13 +60,15 @@ async def setup_yaml(hass, *sensors):
 
 
 async def test_sensors(hass, aioclient_mock):
-    """One request feeds the summary and the sensor of each pollen."""
+    """The last published day feeds the summary and the sensor of each pollen."""
     aioclient_mock.get(API_URL, json=LEVELS)
     await setup_entry(hass)
 
-    assert aioclient_mock.call_count == 1
-    query = json.loads(aioclient_mock.mock_calls[0][1].query["filter"])
-    assert query["telepules"] == "budapest"
+    latest, levels = (
+        json.loads(call[1].query["filter"]) for call in aioclient_mock.mock_calls
+    )
+    assert latest["datum"] == {"$gte": "2026-08-21"}
+    assert levels == {"datum": "2026-08-27", "telepules": "budapest"}
     assert hass.states.get("sensor.pollen_hu_ragweed").state == "4"
     assert hass.states.get("sensor.pollen_hu_nettle_family").state == "2"
     summary = hass.states.get("sensor.pollen_hu")
@@ -75,6 +83,7 @@ async def test_sensors(hass, aioclient_mock):
     assert summary.attributes["dominant_pollen_value"] == 4
     assert summary.attributes["dominant_pollens_nr"] == 1
     assert summary.attributes["successful_poll"] == "true"
+    assert summary.attributes["date"] == "2026-08-27"
 
 
 async def test_all_dominant(hass, aioclient_mock):
@@ -109,7 +118,7 @@ async def test_no_data_for_a_pollen(hass, aioclient_mock):
     )
     await setup_entry(hass)
     summary = hass.states.get("sensor.pollen_hu")
-    assert summary.state == "1"
+    assert summary.state == "0"
     assert summary.attributes["pollens"][0] == {"name": "parlagfu", "value": -1}
     assert hass.states.get("sensor.pollen_hu_ragweed").state == "unknown"
 
@@ -117,8 +126,8 @@ async def test_no_data_for_a_pollen(hass, aioclient_mock):
 async def test_paging(hass, aioclient_mock):
     """Further pages are requested when the answer does not fit in one."""
     pages = {
-        "1": answer({"parlagfu": "4"}, total=2),
-        "2": answer({"alternaria": "3"}, total=2),
+        "1": answer({"parlagfu": "5"}, total=2),
+        "2": answer({"alternaria": "4"}, total=2),
     }
 
     async def respond(method, url, data):
@@ -130,20 +139,33 @@ async def test_paging(hass, aioclient_mock):
     assert hass.states.get("sensor.pollen_hu_alternaria").state == "3"
 
 
-async def test_failure_keeps_levels_of_the_day(hass, aioclient_mock, freezer):
-    """A failed poll keeps the levels of today, but not those of yesterday."""
-    freezer.move_to("2026-08-28 10:00:00+00:00")
+async def test_latest_day_is_used(hass, aioclient_mock):
+    """The newest of the recently published days is requested."""
+    rows = [
+        *answer({"parlagfu": "2"}, day="2026-08-24")["rows"],
+        *answer({"parlagfu": "2"}, day="2026-08-26")["rows"],
+        *answer({"parlagfu": "2"}, day="2026-08-25")["rows"],
+    ]
+    aioclient_mock.get(API_URL, json={"rows": rows, "total": 3})
+    await setup_entry(hass)
+    query = json.loads(aioclient_mock.mock_calls[1][1].query["filter"])
+    assert query["datum"] == "2026-08-26"
+
+
+async def test_failure_keeps_levels_for_a_day(hass, aioclient_mock, freezer):
+    """The levels survive a short outage, but not a long one."""
     aioclient_mock.get(API_URL, json=LEVELS)
     entry = await setup_entry(hass)
 
     aioclient_mock.clear_requests()
     aioclient_mock.get(API_URL, status=500)
-    freezer.move_to("2026-08-28 11:00:00+00:00")
-    await entry.runtime_data.async_refresh()
-    await hass.async_block_till_done()
-    summary = hass.states.get("sensor.pollen_hu")
-    assert summary.state == "4"
-    assert summary.attributes["successful_poll"] == "false"
+    for moment in ("2026-08-28 11:00:00+00:00", "2026-08-29 09:00:00+00:00"):
+        freezer.move_to(moment)
+        await entry.runtime_data.async_refresh()
+        await hass.async_block_till_done()
+        summary = hass.states.get("sensor.pollen_hu")
+        assert summary.state == "4"
+        assert summary.attributes["successful_poll"] == "false"
 
     freezer.move_to("2026-08-29 11:00:00+00:00")
     await entry.runtime_data.async_refresh()

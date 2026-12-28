@@ -19,6 +19,10 @@ ATTRIBUTION = "Data provided by nngyk.gov.hu"
 API_URL = "https://ugyvitel.nngyk.gov.hu/kornyezetegeszsegugy/api/pollen-search/search"
 HTTP_TIMEOUT = 30
 SCAN_INTERVAL = timedelta(hours=1)
+# Levels measured earlier than this are not reported
+MAX_AGE = timedelta(days=7)
+# How long the last levels are kept when the source cannot be reached
+KEEP_ON_FAILURE = timedelta(days=1)
 
 # Towns with a monitoring station: API id -> display name
 TOWNS = {

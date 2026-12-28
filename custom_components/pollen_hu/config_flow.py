@@ -16,7 +16,7 @@ from homeassistant.helpers.selector import (
 from homeassistant.util import dt as dt_util
 from homeassistant.util import slugify
 
-from .api import PollenError, async_fetch_levels
+from .api import PollenError, async_fetch_latest
 from .const import (
     CONF_ALLDOMINANT,
     CONF_POLLENS,
@@ -65,7 +65,7 @@ class PollenConfigFlow(ConfigFlow, domain=DOMAIN):
     async def _async_validate(self, user_input: dict[str, Any]) -> dict[str, str]:
         """Check that the source can be reached with these settings."""
         try:
-            await async_fetch_levels(
+            await async_fetch_latest(
                 async_get_clientsession(self.hass, user_input[CONF_SSL]),
                 user_input[CONF_TOWN],
                 dt_util.now().date(),

@@ -9,19 +9,27 @@ from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 from homeassistant.util import dt as dt_util
 
-from .api import PollenError, async_fetch_levels
-from .const import CONF_SSL, CONF_TOWN, DOMAIN, LOGGER, SCAN_INTERVAL
+from .api import PollenError, async_fetch_latest
+from .const import (
+    CONF_SSL,
+    CONF_TOWN,
+    DOMAIN,
+    KEEP_ON_FAILURE,
+    LOGGER,
+    SCAN_INTERVAL,
+)
 
 type PollenConfigEntry = ConfigEntry[PollenCoordinator]
 
 
 @dataclass(frozen=True)
 class PollenData:
-    """Pollen levels of one day."""
+    """Pollen levels of the last published day."""
 
-    day: date
+    day: date | None
     levels: dict[str, int | None]
     last_poll: datetime
+    last_success: datetime
     successful: bool = True
 
 
@@ -41,18 +49,18 @@ class PollenCoordinator(DataUpdateCoordinator[PollenData]):
         )
 
     async def _async_update_data(self) -> PollenData:
-        """Fetch the levels of today."""
+        """Fetch the last published levels."""
         now = dt_util.now()
         try:
-            levels = await async_fetch_levels(
+            day, levels = await async_fetch_latest(
                 async_get_clientsession(self.hass, self.config_entry.data[CONF_SSL]),
                 self.config_entry.data[CONF_TOWN],
                 now.date(),
             )
         except PollenError as err:
-            # The levels are daily, so those already fetched today still hold
-            if self.data and self.data.levels and self.data.day == now.date():
-                LOGGER.debug("Keeping the levels fetched earlier today: %s", err)
+            # The levels are daily, so a short outage does not make them outdated
+            if self.data and now - self.data.last_success < KEEP_ON_FAILURE:
+                LOGGER.debug("Keeping the levels fetched earlier: %s", err)
                 return replace(self.data, last_poll=now, successful=False)
             raise UpdateFailed(str(err)) from err
-        return PollenData(now.date(), levels, now)
+        return PollenData(day, levels, now, now)

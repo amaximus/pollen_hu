@@ -28,8 +28,10 @@ Go to Settings > Devices & services > Add integration, and search for <i>Pollen 
 The settings can be changed later with the Reconfigure option of the integration. Several towns can be added.
 
 Each town gets a summary sensor with the level of the dominant pollen, and one sensor for each pollen followed.
-The state of the sensors is `unknown` when no data is published for the day, usually during winter, and `unavailable`
-when the source cannot be reached. In the `pollens` attribute of the summary sensor, pollens without data
+Levels are daily averages: 0 (not present), 1 (low), 2 (medium), 3 (high), 4 (very high). They are published on the
+following day or later, so the sensors show the last published day, given in the `date` attribute.
+The state of the sensors is `unknown` when nothing has been published in the last 7 days or the station reports no data,
+usually during winter, and `unavailable` when the source cannot be reached. In the `pollens` attribute of the summary sensor, pollens without data
 (`nincs-adat`) have the value -1.
 
 #### Migrating from YAML
