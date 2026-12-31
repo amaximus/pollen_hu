@@ -1,231 +1,211 @@
-import aiohttp
-import json
-import logging
-import re
-import time
-import unidecode
+"""Sensors for Pollen Information Hungary."""
+
+from typing import Any
+
 import voluptuous as vol
-from datetime import datetime
-from datetime import timedelta
+from homeassistant.components.sensor import PLATFORM_SCHEMA, SensorEntity
+from homeassistant.config_entries import SOURCE_IMPORT
+from homeassistant.const import CONF_NAME
+from homeassistant.core import DOMAIN as HOMEASSISTANT_DOMAIN
+from homeassistant.core import HomeAssistant
+from homeassistant.data_entry_flow import FlowResultType
+from homeassistant.helpers import config_validation as cv
+from homeassistant.helpers import entity_registry as er
+from homeassistant.helpers.device_registry import DeviceEntryType, DeviceInfo
+from homeassistant.helpers.entity_platform import AddEntitiesCallback
+from homeassistant.helpers.issue_registry import IssueSeverity, async_create_issue
+from homeassistant.helpers.typing import ConfigType, DiscoveryInfoType
+from homeassistant.helpers.update_coordinator import CoordinatorEntity
+from homeassistant.util import slugify
 
-from homeassistant.components.sensor import PLATFORM_SCHEMA
-from homeassistant.helpers.aiohttp_client import async_get_clientsession
-import homeassistant.helpers.config_validation as cv
-from homeassistant.helpers.entity import Entity
-from homeassistant.helpers.discovery import async_load_platform
+from .const import (
+    ATTRIBUTION,
+    CONF_ALLDOMINANT,
+    CONF_POLLENS,
+    CONF_SSL,
+    CONF_TOWN,
+    DEFAULT_NAME,
+    DEFAULT_POLLENS,
+    DEFAULT_TOWN,
+    DOMAIN,
+    LEGACY_NAMES,
+    POLLENS,
+    TOWNS,
+)
+from .coordinator import PollenConfigEntry, PollenCoordinator
 
-REQUIREMENTS = [ ]
-
-_LOGGER = logging.getLogger(__name__)
-
-CONF_ALLDOMINANT = 'all_dominant'
-CONF_ATTRIBUTION = "Data provided by antsz.hu"
-CONF_NAME = 'name'
-CONF_POLLENS = 'pollens'
-CONF_SSL = 'ssl'
-CONF_TOWN = "town"
-
-DEFAULT_ALLDOMINANT = False
-DEFAULT_ICON = 'mdi:blur'
-DEFAULT_NAME = 'Pollen HU'
-DEFAULT_POLLENS = ['parlagfu']
-DEFAULT_SSL = True
-DEFAULT_TOWN = 'budapest'
-
-HTTP_TIMEOUT = 10 # secs
-MAX_RETRIES = 3
-POLLEN_API="https://ugyvitel.nngyk.gov.hu/kornyezetegeszsegugy/api/pollen-search/"
-SCAN_INTERVAL = timedelta(hours=1)
-
-PLATFORM_SCHEMA = PLATFORM_SCHEMA.extend({
-    vol.Optional(CONF_NAME, default=DEFAULT_NAME): cv.string,
-    vol.Optional(CONF_ALLDOMINANT, default=DEFAULT_ALLDOMINANT): cv.boolean,
-    vol.Optional(CONF_POLLENS, default=DEFAULT_POLLENS): vol.All(cv.ensure_list, [cv.string]),
-    vol.Optional(CONF_SSL, default=DEFAULT_SSL): cv.boolean,
-    vol.Optional(CONF_TOWN, default=DEFAULT_TOWN): cv.string,
-})
-
-def _get_pollen_id(argument):
-    switcher = {
-      "alternaria": "26",
-      "balvanyfa": "27",
-      "bukk": "16",
-      "ciprusfelek": "6",
-      "tiszafafelek": "6",
-      "ciprusfelek/tiszafafelek": "6",
-      "csalanfelek": "19",
-      "dio": "15",
-      "eger": "4",
-      "eperfafelek": "17",
-      "epicoccum": "28",
-      "fenyofelek": "18",
-      "fuz": "11",
-      "gyertyan": "12",
-      "hars": "22",
-      "juhar": "10",
-      "kenderfelek": "23",
-      "koris": "7",
-      "libatopfelek": "24",
-      "lorom": "21",
-      "mogyoro": "5",
-      "nyar": "8",
-      "nyir": "3",
-      "parlagfu": "1",
-      "pazsitfufelek": "2",
-      "platan": "13",
-      "szil": "9",
-      "tolgy": "14",
-      "utifu": "20",
-      "urom": "25",
+PLATFORM_SCHEMA = PLATFORM_SCHEMA.extend(
+    {
+        vol.Optional(CONF_NAME, default=DEFAULT_NAME): cv.string,
+        vol.Optional(CONF_ALLDOMINANT, default=False): cv.boolean,
+        vol.Optional(CONF_POLLENS, default=DEFAULT_POLLENS): vol.All(
+            cv.ensure_list, [cv.string]
+        ),
+        vol.Optional(CONF_SSL, default=True): cv.boolean,
+        vol.Optional(CONF_TOWN, default=DEFAULT_TOWN): cv.string,
     }
-    return switcher.get(argument)
+)
 
 
-async def async_setup_platform(hass, config, async_add_devices, discovery_info=None):
-    name = config.get(CONF_NAME)
-    alldominant = config.get(CONF_ALLDOMINANT)
-    pollens = config.get(CONF_POLLENS)
-    ssl = config.get(CONF_SSL)
-    town = config.get(CONF_TOWN)
+async def async_setup_platform(
+    hass: HomeAssistant,
+    config: ConfigType,
+    async_add_entities: AddEntitiesCallback,
+    discovery_info: DiscoveryInfoType | None = None,
+) -> None:
+    """Import the YAML configuration into a config entry."""
+    keys = (CONF_NAME, CONF_ALLDOMINANT, CONF_POLLENS, CONF_SSL, CONF_TOWN)
+    result = await hass.config_entries.flow.async_init(
+        DOMAIN,
+        context={"source": SOURCE_IMPORT},
+        data={key: config[key] for key in keys},
+    )
+    if (
+        result["type"] is FlowResultType.ABORT
+        and result["reason"] != "already_configured"
+    ):
+        async_create_issue(
+            hass,
+            DOMAIN,
+            f"yaml_import_{slugify(config[CONF_NAME])}",
+            is_fixable=False,
+            severity=IssueSeverity.ERROR,
+            translation_key="yaml_import_unknown_town",
+            translation_placeholders={
+                "name": config[CONF_NAME],
+                "town": config[CONF_TOWN],
+            },
+        )
+        return
+    async_create_issue(
+        hass,
+        HOMEASSISTANT_DOMAIN,
+        f"deprecated_yaml_{DOMAIN}",
+        is_fixable=False,
+        issue_domain=DOMAIN,
+        severity=IssueSeverity.WARNING,
+        translation_key="deprecated_yaml",
+        translation_placeholders={
+            "domain": DOMAIN,
+            "integration_title": "Pollen Information Hungary",
+        },
+        breaks_in_ha_version=None,
+    )
 
-    async_add_devices(
-        [PollenHUSensor(hass, name, alldominant, pollens, ssl, town)],update_before_add=True)
 
-def _sleep(secs):
-    time.sleep(secs)
+async def async_setup_entry(
+    hass: HomeAssistant,
+    entry: PollenConfigEntry,
+    async_add_entities: AddEntitiesCallback,
+) -> None:
+    """Set up the sensors of a town."""
+    coordinator = entry.runtime_data
+    pollens = entry.data[CONF_POLLENS] or list(POLLENS)
+    entities: list[PollenEntity] = [
+        PollenSummarySensor(coordinator, pollens),
+        *(PollenLevelSensor(coordinator, pollen) for pollen in pollens),
+    ]
 
-async def async_get_pdata(self):
-    pjson = {"pollens": []}
-    successful_poll = "true"
+    # Remove the sensors of pollens that are no longer selected
+    registry = er.async_get(hass)
+    unique_ids = {entity.unique_id for entity in entities}
+    for registered in er.async_entries_for_config_entry(registry, entry.entry_id):
+        if registered.unique_id not in unique_ids:
+            registry.async_remove(registered.entity_id)
 
-    dt_today = datetime.now()
-    str_today = dt_today.strftime("%Y-%m-%d")
+    async_add_entities(entities)
 
-    _session = async_get_clientsession(self._hass, self._ssl)
 
-    for conf_pollen in self._pollens:
-        conf_pollen_norm = unidecode.unidecode(conf_pollen).lower()
-        pollen_id = _get_pollen_id(conf_pollen_norm)
+class PollenEntity(CoordinatorEntity[PollenCoordinator], SensorEntity):
+    """Base of the pollen sensors."""
 
-        _LOGGER.debug(str(type(pollen_id)))
-        if pollen_id is None:
-            _LOGGER.debug("non-valid " + conf_pollen)
-            continue
+    _attr_attribution = ATTRIBUTION
+    _attr_has_entity_name = True
 
-        _LOGGER.debug(conf_pollen + " " + conf_pollen_norm )
-
-        url = POLLEN_API + 'search?filter=%7B%22datum%22%3A%22' + str_today \
-              + '%22%2C%22telepules%22%3A%22' + self._town \
-              + '%22%2C%22ertekek.noveny%22%3A%7B%22%24eq%22%3A%22' \
-              + pollen_id + '%22%7D%7D&page=1'
-        for i in range(MAX_RETRIES):
-            try:
-                async with _session.get(url, timeout=HTTP_TIMEOUT) as response:
-
-                    rsp1 = await response.text()
-                    _LOGGER.debug(url + " " + str(response.status))
-
-                if not response.status // 100 == 2:
-                    rsp1 = ""
-                    successful_poll = "false"
-                    _LOGGER.debug("donwload not successful")
-                    await self._hass.async_add_executor_job(_sleep, 10)
-                else:
-                    _LOGGER.debug("rsp1: " + rsp1)
-                    break
-                _LOGGER.debug(url + " " + str(response.text()))
-            except Exception as err:
-                rsp1 = ""
-                successful_poll = "false"
-                _LOGGER.debug("Fetch attempt " + str(i+1) + " failed for " + url)
-                _LOGGER.debug(f'error: {err} of type: {type(err)}')
-                await self._hass.async_add_executor_job(_sleep, 10)
-
-        if successful_poll == "true":
-            val = json.loads(rsp1)
-            if len(val['rows']) > 0:
-                n_val = val["rows"][0]["ertekek"]["kategoria"]
-                if n_val == "nincs-adat":
-                    n_val = -1
-                pjson['pollens'].append({"name": conf_pollen_norm, \
-                    "value": n_val})
-                _LOGGER.debug(str(n_val))
-
-    pjson['successful_poll'] = successful_poll
-    _LOGGER.debug(str(pjson))
-    return pjson
-
-class PollenHUSensor(Entity):
-
-    def __init__(self, hass, name, alldominant, pollens, ssl, town):
+    def __init__(self, coordinator: PollenCoordinator, key: str) -> None:
         """Initialize the sensor."""
-        self._hass = hass
-        self._name = name
-        self._alldominant = alldominant
-        self._state = None
-        self._last_poll = ""
-        self._pdata = []
+        super().__init__(coordinator)
+        entry = coordinator.config_entry
+        self._attr_unique_id = f"{entry.entry_id}_{key}"
+        self._attr_device_info = DeviceInfo(
+            identifiers={(DOMAIN, entry.entry_id)},
+            name=entry.data[CONF_NAME],
+            manufacturer="NNGYK",
+            entry_type=DeviceEntryType.SERVICE,
+        )
+
+
+class PollenLevelSensor(PollenEntity):
+    """Level of a single pollen."""
+
+    _attr_icon = "mdi:flower-pollen"
+
+    def __init__(self, coordinator: PollenCoordinator, pollen: str) -> None:
+        """Initialize the sensor."""
+        super().__init__(coordinator, pollen)
+        self._pollen = pollen
+        self._attr_translation_key = pollen
+
+    @property
+    def native_value(self) -> int | None:
+        """Return the level, or None when there is no data."""
+        return self.coordinator.data.levels.get(self._pollen)
+
+
+class PollenSummarySensor(PollenEntity):
+    """Level of the dominant pollen, with all selected pollens as attributes."""
+
+    _attr_icon = "mdi:blur"
+    _attr_name = None
+
+    def __init__(self, coordinator: PollenCoordinator, pollens: list[str]) -> None:
+        """Initialize the sensor."""
+        super().__init__(coordinator, "summary")
         self._pollens = pollens
-        self._ssl = ssl
-        self._town = unidecode.unidecode(town).lower()
-        self._successful_poll = "true"
-        self._icon = DEFAULT_ICON
+        self._all_dominant = coordinator.config_entry.data[CONF_ALLDOMINANT]
 
     @property
-    def extra_state_attributes(self):
-        attr = {}
-        dominant_value = -1
-
-        if 'pollens' in self._pdata:
-            attr["pollens"] = self._pdata.get('pollens')
-
-            for item in self._pdata['pollens']:
-                val = item.get('value')
-                if int(val) > dominant_value:
-                    attr["dominant_pollen_value"] = int(val)
-                    attr["dominant_pollen"] = item.get('name')
-                    dominant_value = int(val)
-                    attr["dominant_pollens_nr"] = 1
-                elif int(val) == dominant_value and self._alldominant:
-                    if 'dominant_pollen' in attr:
-                        attr["dominant_pollen"] = attr["dominant_pollen"] + "|" + item.get('name')
-                        attr["dominant_pollens_nr"] = attr["dominant_pollens_nr"] + 1
-                    else:
-                        attr["dominant_pollen"] = item.get('name')
-                        attr["dominant_pollens_nr"] = 1
-                    attr["dominant_pollen_value"] = int(val)
-                    dominant_value = int(val)
-
-        attr["provider"] = CONF_ATTRIBUTION
-        attr["last_poll"] = self._last_poll
-        attr["successful_poll"] = self._successful_poll
-        return attr
-
-    async def async_update(self):
-        dominant_value = 0
-
-        self._pdata = await async_get_pdata(self)
-
-        if 'pollens' in self._pdata:
-            for item in self._pdata['pollens']:
-                val = item.get('value')
-                if int(val) > dominant_value:
-                    dominant_value = int(val)
-
-        dt_now = datetime.now()
-        self._last_poll = dt_now.strftime("%Y/%m/%d %H:%M")
-        self._state = dominant_value
-        self._successful_poll = self._pdata['successful_poll']
-        return self._state
+    def native_value(self) -> int | None:
+        """Return the highest level, or None when there is no data."""
+        levels = self.coordinator.data.levels
+        return max(
+            (
+                level
+                for pollen in self._pollens
+                if (level := levels.get(pollen)) is not None
+            ),
+            default=None,
+        )
 
     @property
-    def name(self):
-        return self._name
-
-    @property
-    def state(self):
-        return self._state
-
-    @property
-    def icon(self):
-        return DEFAULT_ICON
+    def extra_state_attributes(self) -> dict[str, Any]:
+        """Return the attributes, in the format pollen-hu-card relies on."""
+        data = self.coordinator.data
+        attributes: dict[str, Any] = {
+            "pollens": [
+                {
+                    "name": LEGACY_NAMES.get(pollen, pollen),
+                    "value": -1 if (level := data.levels[pollen]) is None else level,
+                }
+                for pollen in self._pollens
+                if pollen in data.levels
+            ]
+        }
+        # At level 0 no pollen is present, so none of them is dominant
+        if highest := self.native_value:
+            dominant = [
+                item["name"]
+                for item in attributes["pollens"]
+                if item["value"] == highest
+            ]
+            if not self._all_dominant:
+                dominant = dominant[:1]
+            attributes["dominant_pollen_value"] = highest
+            attributes["dominant_pollen"] = "|".join(dominant)
+            attributes["dominant_pollens_nr"] = len(dominant)
+        attributes["town"] = TOWNS[self.coordinator.config_entry.data[CONF_TOWN]]
+        attributes["date"] = data.day.isoformat() if data.day else None
+        attributes["provider"] = ATTRIBUTION
+        attributes["last_poll"] = data.last_poll.strftime("%Y/%m/%d %H:%M")
+        attributes["successful_poll"] = str(data.successful).lower()
+        return attributes

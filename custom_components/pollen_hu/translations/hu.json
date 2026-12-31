@@ -1,0 +1,152 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Pollen Information Hungary",
+        "description": "Válaszd ki a hozzád legközelebbi mérőállomást.",
+        "data": {
+          "town": "Település",
+          "pollens": "Pollenek",
+          "all_dominant": "Minden domináns pollen felsorolása",
+          "ssl": "SSL-tanúsítvány ellenőrzése"
+        },
+        "data_description": {
+          "pollens": "Üresen hagyva minden pollent figyel. Mindegyikhez külön szenzor készül.",
+          "all_dominant": "Ha több pollen szintje is a legmagasabb, mindegyiket megnevezi, nem csak az elsőt.",
+          "ssl": "Csak akkor kapcsold ki, ha a forrás tanúsítványa nem ellenőrizhető. Enélkül a kapcsolat nem biztonságos."
+        }
+      },
+      "reconfigure": {
+        "title": "Beállítások módosítása",
+        "description": "Válaszd ki az állomást és a figyelt polleneket.",
+        "data": {
+          "town": "Település",
+          "pollens": "Pollenek",
+          "all_dominant": "Minden domináns pollen felsorolása",
+          "ssl": "SSL-tanúsítvány ellenőrzése"
+        },
+        "data_description": {
+          "pollens": "Üresen hagyva minden pollent figyel. Mindegyikhez külön szenzor készül.",
+          "all_dominant": "Ha több pollen szintje is a legmagasabb, mindegyiket megnevezi, nem csak az elsőt.",
+          "ssl": "Csak akkor kapcsold ki, ha a forrás tanúsítványa nem ellenőrizhető. Enélkül a kapcsolat nem biztonságos."
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "Nem sikerült csatlakozni a pollenszolgáltatáshoz"
+    },
+    "abort": {
+      "already_configured": "Ez a település már be van állítva",
+      "reconfigure_successful": "A beállítások elmentve",
+      "unknown_town": "Ezen a településen nincs mérőállomás"
+    }
+  },
+  "entity": {
+    "sensor": {
+      "alternaria": {
+        "name": "Alternaria"
+      },
+      "balvanyfa": {
+        "name": "Bálványfa"
+      },
+      "ciprusfelek_tiszafafelek": {
+        "name": "Ciprusfélék/tiszafafélék"
+      },
+      "csalanfelek": {
+        "name": "Csalánfélék"
+      },
+      "eger": {
+        "name": "Éger"
+      },
+      "epicoccum": {
+        "name": "Epicoccum"
+      },
+      "fenyofelek": {
+        "name": "Fenyőfélék"
+      },
+      "fuz": {
+        "name": "Fűz"
+      },
+      "hars": {
+        "name": "Hárs"
+      },
+      "juhar": {
+        "name": "Juhar"
+      },
+      "koris": {
+        "name": "Kőris"
+      },
+      "libatopfelek": {
+        "name": "Libatopfélék"
+      },
+      "lorom": {
+        "name": "Lórom"
+      },
+      "mogyoro": {
+        "name": "Mogyoró"
+      },
+      "nyar": {
+        "name": "Nyár"
+      },
+      "nyir": {
+        "name": "Nyír"
+      },
+      "parlagfu": {
+        "name": "Parlagfű"
+      },
+      "pazsitfufelek": {
+        "name": "Pázsitfűfélék"
+      },
+      "platan": {
+        "name": "Platán"
+      },
+      "szil": {
+        "name": "Szil"
+      },
+      "tolgy": {
+        "name": "Tölgy"
+      },
+      "urom": {
+        "name": "Üröm"
+      },
+      "utifu": {
+        "name": "Útifű"
+      }
+    }
+  },
+  "issues": {
+    "yaml_import_unknown_town": {
+      "title": "A(z) {name} pollenszenzor nem importálható",
+      "description": "A configuration.yaml fájlban lévő `{name}` pollenszenzor települése `{town}`, ahol nincs mérőállomás. Töröld a configuration.yaml fájlból, indítsd újra a Home Assistantot, és add hozzá az integrációt a felületen."
+    }
+  },
+  "selector": {
+    "pollens": {
+      "options": {
+        "alternaria": "Alternaria",
+        "balvanyfa": "Bálványfa",
+        "ciprusfelek_tiszafafelek": "Ciprusfélék/tiszafafélék",
+        "csalanfelek": "Csalánfélék",
+        "eger": "Éger",
+        "epicoccum": "Epicoccum",
+        "fenyofelek": "Fenyőfélék",
+        "fuz": "Fűz",
+        "hars": "Hárs",
+        "juhar": "Juhar",
+        "koris": "Kőris",
+        "libatopfelek": "Libatopfélék",
+        "lorom": "Lórom",
+        "mogyoro": "Mogyoró",
+        "nyar": "Nyár",
+        "nyir": "Nyír",
+        "parlagfu": "Parlagfű",
+        "pazsitfufelek": "Pázsitfűfélék",
+        "platan": "Platán",
+        "szil": "Szil",
+        "tolgy": "Tölgy",
+        "urom": "Üröm",
+        "utifu": "Útifű"
+      }
+    }
+  }
+}
